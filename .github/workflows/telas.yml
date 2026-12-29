@@ -10,21 +10,21 @@ permissions:
 
 jobs:
   telas:
-    runs-on: macos-26
-    timeout-minutes: 40
+    runs-on: macos-26-intel
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - run: rustup toolchain install stable --profile minimal && rustup default stable && rustup target add aarch64-apple-ios-sim
+      - run: rustup toolchain install stable --profile minimal && rustup default stable && rustup target add x86_64-apple-ios
       - working-directory: core
         env:
           IPHONEOS_DEPLOYMENT_TARGET: "17.4"
-        run: cargo build --release --locked --target aarch64-apple-ios-sim
+        run: cargo build --release --locked --target x86_64-apple-ios
       - name: Compilar para o simulador
         run: |
           set -o pipefail
           brew install xcodegen && xcodegen generate
           xcodebuild -project Alfinete.xcodeproj -scheme Alfinete -configuration Release -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=x86_64 CODE_SIGNING_ALLOWED=NO build \
             | tee xcodebuild.log | grep -E "error:|BUILD"
       - name: Abrir e fotografar
         run: |
@@ -35,7 +35,7 @@ jobs:
           xcrun simctl privacy "$ID" grant location com.shwsrc.alfinete || true
           for t in alfinete vazio alfinete mudou erro preparo busca; do
             xcrun simctl launch --terminate-running-process "$ID" com.shwsrc.alfinete -tela $t -AppleLanguages "(pt-BR)" -AppleLocale pt_BR
-            sleep 14
+            sleep 22
             xcrun simctl io "$ID" screenshot telas/$t.png
           done
           xcrun simctl ui "$ID" appearance dark; sleep 3
