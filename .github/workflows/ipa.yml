@@ -1,0 +1,63 @@
+name: Gerar IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust para iPhone
+        run: rustup toolchain install stable --profile minimal && rustup default stable && rustup target add aarch64-apple-ios
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            core/target
+          key: core-${{ runner.os }}-${{ hashFiles('core/Cargo.lock') }}
+
+      - name: Compilar o núcleo
+        working-directory: core
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: "17.4"
+        run: cargo build --release --locked --target aarch64-apple-ios
+
+      - name: Compilar o app
+        run: |
+          set -o pipefail
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild -project Alfinete.xcodeproj -scheme Alfinete -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tee xcodebuild.log | grep -E "error:|warning: .*Sources|BUILD" 
+
+      - name: Montar o IPA
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Alfinete.app Payload/
+          lipo -info Payload/Alfinete.app/Alfinete
+          zip -qry Alfinete.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Alfinete-ipa
+          path: Alfinete.ipa
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: registro
+          path: xcodebuild.log
