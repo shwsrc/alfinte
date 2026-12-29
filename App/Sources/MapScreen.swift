@@ -59,6 +59,14 @@ struct MapScreen: View {
             SetupScreen(model: model, pairing: model.pairing)
         }
         .onAppear {
+            #if targetEnvironment(simulator)
+            if let sample = UserDefaults.standard.string(forKey: "tela") {
+                model.showSample(sample)
+                if let place = model.selected { focus(place) }
+                showsSearch = sample == "busca"
+                return
+            }
+            #endif
             if !model.isPaired { model.showsSetup = true }
         }
     }

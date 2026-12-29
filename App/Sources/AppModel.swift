@@ -25,6 +25,19 @@ final class AppModel: ObservableObject {
 
     var isBusy: Bool { progress != nil }
 
+    #if targetEnvironment(simulator)
+    /// Estados de exemplo para fotografar as telas no simulador.
+    func showSample(_ name: String) {
+        let santiago = Place(name: "Plaza de Armas", detail: "Santiago, Chile", latitude: -33.43783, longitude: -70.65045)
+        isPaired = name != "preparo"
+        showsSetup = name == "preparo"
+        guard ["alfinete", "mudou", "erro"].contains(name) else { return }
+        selected = santiago
+        if name == "mudou" { current = santiago }
+        if name == "erro" { failure = CoreFailure(kind: .tunnel, detail: "") }
+    }
+    #endif
+
     // MARK: Alfinete
 
     func drop(at coordinate: CLLocationCoordinate2D) {

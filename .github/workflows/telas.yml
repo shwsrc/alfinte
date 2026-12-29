@@ -1,0 +1,49 @@
+name: Fotografar telas
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  telas:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal && rustup default stable && rustup target add aarch64-apple-ios-sim
+      - working-directory: core
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: "17.4"
+        run: cargo build --release --locked --target aarch64-apple-ios-sim
+      - name: Compilar para o simulador
+        run: |
+          set -o pipefail
+          brew install xcodegen && xcodegen generate
+          xcodebuild -project Alfinete.xcodeproj -scheme Alfinete -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build \
+            | tee xcodebuild.log | grep -E "error:|BUILD"
+      - name: Abrir e fotografar
+        run: |
+          mkdir telas
+          ID=$(xcrun simctl list devices available | grep -E "iPhone 1[67]" | head -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" build/Build/Products/Release-iphonesimulator/Alfinete.app
+          xcrun simctl privacy "$ID" grant location com.shwsrc.alfinete || true
+          for t in alfinete vazio alfinete mudou erro preparo busca; do
+            xcrun simctl launch --terminate-running-process "$ID" com.shwsrc.alfinete -tela $t -AppleLanguages "(pt-BR)" -AppleLocale pt_BR
+            sleep 14
+            xcrun simctl io "$ID" screenshot telas/$t.png
+          done
+          xcrun simctl ui "$ID" appearance dark; sleep 3
+          xcrun simctl launch --terminate-running-process "$ID" com.shwsrc.alfinete -tela alfinete -AppleLanguages "(pt-BR)"; sleep 12
+          xcrun simctl io "$ID" screenshot telas/escuro.png
+          xcrun simctl spawn "$ID" launchctl list | grep alfinete
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: telas
+          path: telas

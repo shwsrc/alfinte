@@ -3,6 +3,7 @@ name: Gerar IPA
 on:
   push:
     branches: [main]
+    paths-ignore: ['.github/workflows/telas.yml', '**.md']
   workflow_dispatch:
 
 permissions:
@@ -10,11 +11,7 @@ permissions:
 
 jobs:
   ipa:
-    strategy:
-      fail-fast: false
-      matrix:
-        mac: [macos-26, xcode-27, macos-15]
-    runs-on: ${{ matrix.mac }}
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -28,7 +25,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             core/target
-          key: core-${{ matrix.mac }}-${{ hashFiles('core/Cargo.lock') }}
+          key: core-macos-26-${{ hashFiles('core/Cargo.lock') }}
 
       - name: Compilar o núcleo
         working-directory: core
@@ -57,12 +54,12 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Alfinete-ipa-${{ matrix.mac }}
+          name: Alfinete-ipa
           path: Alfinete.ipa
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: registro-${{ matrix.mac }}
+          name: registro
           path: xcodebuild.log
