@@ -10,7 +10,11 @@ permissions:
 
 jobs:
   ipa:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26, xcode-27, macos-15]
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -24,7 +28,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             core/target
-          key: core-${{ runner.os }}-${{ hashFiles('core/Cargo.lock') }}
+          key: core-${{ matrix.mac }}-${{ hashFiles('core/Cargo.lock') }}
 
       - name: Compilar o núcleo
         working-directory: core
@@ -35,6 +39,7 @@ jobs:
       - name: Compilar o app
         run: |
           set -o pipefail
+          xcodebuild -version
           brew install xcodegen
           xcodegen generate
           xcodebuild -project Alfinete.xcodeproj -scheme Alfinete -configuration Release \
@@ -52,12 +57,12 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Alfinete-ipa
+          name: Alfinete-ipa-${{ matrix.mac }}
           path: Alfinete.ipa
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: registro
+          name: registro-${{ matrix.mac }}
           path: xcodebuild.log
